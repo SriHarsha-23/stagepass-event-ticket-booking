@@ -1,6 +1,7 @@
 import { Router, RequestHandler } from 'express';
 import { authenticate, requireAdmin } from '../../middleware/auth.middleware.js';
 import { EventsController } from './events.controller.js';
+import { bookingsController } from '../bookings/bookings.routes.js';
 
 const router = Router();
 const controller = new EventsController();
@@ -11,7 +12,6 @@ const asyncHandler =
     Promise.resolve(fn(req, res, next)).catch(next);
   };
 
-// All event endpoints are protected
 router.use(authenticate);
 
 router.get('/', asyncHandler(controller.list));
@@ -20,5 +20,6 @@ router.post('/', requireAdmin, asyncHandler(controller.create));
 router.put('/:id', requireAdmin, asyncHandler(controller.update));
 router.delete('/:id', requireAdmin, asyncHandler(controller.remove));
 router.post('/:id/add-seats', requireAdmin, asyncHandler(controller.addSeats));
+router.post('/:id/book', asyncHandler(bookingsController.book));
 
 export { router as eventsRouter };
