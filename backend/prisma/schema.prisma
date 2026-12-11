@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+}
+
+enum OtpPurpose {
+  LOGIN_OTP
+  PASSWORD_RESET
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           String       @id @default(uuid())
+  email        String       @unique
+  name         String
+  passwordHash String?
+  googleId     String?      @unique
+  provider     AuthProvider @default(LOCAL)
+  role         Role         @default(USER)
+  isVerified   Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  bookings  Booking[]
+  otpTokens OtpToken[]
+
+  @@index([email])
+}
+
+model OtpToken {
+  id        String     @id @default(uuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  purpose   OtpPurpose
+  expiresAt DateTime
+  attempts  Int        @default(0)
+  used      Boolean    @default(false)
+  createdAt DateTime   @default(now())
+
+  @@index([userId, purpose])
+}
+
+model Event {
+  id             String    @id @default(uuid())
+  eventCode      String    @unique
+  name           String
+  venue          String
+  category       String
+  eventDate      DateTime
+  ticketPrice    Decimal   @db.Decimal(10, 2)
+  seatsAvailable Int
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  bookings Booking[]
+
+  @@index([eventDate])
+  @@index([category])
+}
+
+model Booking {
+  id         String        @id @default(uuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  eventId    String
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  tickets    Int
+  totalPrice Decimal       @db.Decimal(10, 2)
+  bookedAt   DateTime      @default(now())
+  status     BookingStatus @default(CONFIRMED)
+  updatedAt  DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([eventId])
+}

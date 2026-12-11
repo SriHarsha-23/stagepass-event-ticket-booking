@@ -1,0 +1,27 @@
+services:
+  postgres-dev:
+    image: postgres:17-alpine
+    container_name: event_booking_dev_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: apppassword
+      POSTGRES_DB: event_booking_dev
+    ports:
+      - "5434:5432"
+    volumes:
+      - pg_dev_data:/var/lib/postgresql/data
+
+  postgres-test:
+    image: postgres:17-alpine
+    container_name: event_booking_test_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: testuser
+      POSTGRES_PASSWORD: testpassword
+      POSTGRES_DB: event_booking_test
+    ports:
+      - "5433:5432"
+
+volumes:
+  pg_dev_data:
