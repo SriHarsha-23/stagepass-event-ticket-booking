@@ -5,6 +5,7 @@ import { ZodError } from 'zod';
 import { env } from './config/env.js';
 import { AppError } from './utils/errors.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { eventsRouter } from './modules/events/events.routes.js';
 
 export const app = express();
 
@@ -17,6 +18,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/events', eventsRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
