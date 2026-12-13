@@ -48,11 +48,23 @@ export class AuthService {
 
   async register(input: { name: string; email: string; password: string }) {
     const existing = await this.repo.findUserByEmail(input.email);
+    const passwordHash = await bcrypt.hash(input.password, 10);
+
     if (existing) {
+      // If user was auto-created via passwordless OTP without a password, allow completing registration
+      if (!existing.passwordHash) {
+        const updated = await this.repo.updateUser(existing.id, {
+          name: input.name,
+          passwordHash
+        });
+        return {
+          token: this.signToken(updated),
+          user: this.sanitizeUser(updated)
+        };
+      }
       throw new AppError('Email is already registered', 409);
     }
 
-    const passwordHash = await bcrypt.hash(input.password, 10);
     const user = await this.repo.createUser({
       name: input.name,
       email: input.email,
@@ -106,13 +118,19 @@ export class AuthService {
       expiresAt
     });
 
-    await mailer.sendMail({
+    const mailResult = await mailer.sendMail({
       to: user.email,
-      subject: 'Your EventDesk Login OTP',
+      subject: 'Your StagePass Login OTP',
       text: `Your one-time login code is ${code}. It expires in ${OTP_TTL_MINUTES} minutes.`
     });
+    const delivered = Boolean(mailResult?.delivered);
 
-    return { message: 'OTP sent to email' };
+    return {
+      message: delivered
+        ? 'OTP sent to your email address'
+        : 'OTP generated (SMTP not configured — use preview code below)',
+      ...(env.NODE_ENV === 'development' && !delivered ? { devOtp: code } : {})
+    };
   }
 
   async verifyLoginOtp(input: { email: string; otp: string }) {
@@ -164,13 +182,19 @@ export class AuthService {
       expiresAt
     });
 
-    await mailer.sendMail({
+    const mailResult = await mailer.sendMail({
       to: user.email,
-      subject: 'EventDesk Password Reset Code',
+      subject: 'StagePass Password Reset Code',
       text: `Your password reset code is ${code}. It expires in ${OTP_TTL_MINUTES} minutes.`
     });
+    const delivered = Boolean(mailResult?.delivered);
 
-    return { message: 'If an account exists, a reset code has been sent.' };
+    return {
+      message: delivered
+        ? 'Reset code sent to your email address.'
+        : 'Reset code generated (SMTP not configured — use preview code below).',
+      ...(env.NODE_ENV === 'development' && !delivered ? { devOtp: code } : {})
+    };
   }
 
   async resetPassword(input: { email: string; otp: string; newPassword: string }) {

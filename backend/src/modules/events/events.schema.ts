@@ -6,8 +6,11 @@ export const createEventSchema = z.object({
   venue: z.string().trim().min(2, 'Venue is required').max(120),
   category: z.string().trim().min(2, 'Category is required').max(50).toLowerCase(),
   eventDate: z.coerce.date({ invalid_type_error: 'Invalid event date and time' }),
+  bookingOpensAt: z.coerce.date().nullable().optional(),
   ticketPrice: z.coerce.number().min(0, 'Ticket price cannot be negative'),
-  seatsAvailable: z.number().int('Seats must be a whole number').min(0, 'Seats cannot be negative')
+  seatsAvailable: z.number().int('Seats must be a whole number').min(0, 'Seats cannot be negative'),
+  breakevenTarget: z.coerce.number().min(0).optional().default(0),
+  imageUrl: z.string().trim().url().nullable().optional()
 });
 
 export const updateEventSchema = z.object({
@@ -16,8 +19,11 @@ export const updateEventSchema = z.object({
   venue: z.string().trim().min(2).max(120).optional(),
   category: z.string().trim().min(2).max(50).toLowerCase().optional(),
   eventDate: z.coerce.date().optional(),
+  bookingOpensAt: z.coerce.date().nullable().optional(),
   ticketPrice: z.coerce.number().min(0).optional(),
-  seatsAvailable: z.number().int().min(0).optional()
+  seatsAvailable: z.number().int().min(0).optional(),
+  breakevenTarget: z.coerce.number().min(0).optional(),
+  imageUrl: z.string().trim().url().nullable().optional()
 });
 
 export const addSeatsSchema = z.object({

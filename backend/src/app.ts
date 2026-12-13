@@ -7,6 +7,7 @@ import { AppError } from './utils/errors.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { eventsRouter } from './modules/events/events.routes.js';
 import { bookingsRouter } from './modules/bookings/bookings.routes.js';
+import { couponsRouter } from './modules/coupons/coupons.routes.js';
 
 export const app = express();
 
@@ -21,6 +22,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
 app.use('/api/auth', authRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/bookings', bookingsRouter);
+app.use('/api/coupons', couponsRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {

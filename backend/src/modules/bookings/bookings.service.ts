@@ -1,10 +1,11 @@
-import { BookingStatus, Prisma } from '@prisma/client';
+import { BookingStatus, DiscountType, Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/errors.js';
 
 interface LockedEventRow {
   id: string;
   eventDate: Date;
+  bookingOpensAt: Date | null;
   ticketPrice: Prisma.Decimal;
   seatsAvailable: number;
 }
@@ -16,6 +17,8 @@ export class BookingsService {
     eventId: string;
     tickets: number;
     totalPrice: Prisma.Decimal;
+    couponCode: string | null;
+    discountAmount: Prisma.Decimal;
     bookedAt: Date;
     status: BookingStatus;
     event?: {
@@ -31,6 +34,7 @@ export class BookingsService {
     return {
       ...booking,
       totalPrice: Number(booking.totalPrice),
+      discountAmount: Number(booking.discountAmount),
       ...(booking.event
         ? {
             event: {
@@ -42,11 +46,10 @@ export class BookingsService {
     };
   }
 
-  async bookTickets(userId: string, eventId: string, tickets: number) {
+  async bookTickets(userId: string, eventId: string, tickets: number, couponCode?: string) {
     const booking = await prisma.$transaction(async (tx) => {
-      // Lock the event row until transaction commits so concurrent bookings serialize cleanly
       const rows = await tx.$queryRaw<LockedEventRow[]>`
-        SELECT "id", "eventDate", "ticketPrice", "seatsAvailable"
+        SELECT "id", "eventDate", "bookingOpensAt", "ticketPrice", "seatsAvailable"
         FROM "Event"
         WHERE "id" = ${eventId}
         FOR UPDATE
@@ -61,6 +64,10 @@ export class BookingsService {
         throw new AppError('Cannot book tickets for a past event', 400);
       }
 
+      if (event.bookingOpensAt && new Date(event.bookingOpensAt) > new Date()) {
+        throw new AppError('Ticket booking has not opened yet for this event', 400);
+      }
+
       if (event.seatsAvailable < tickets) {
         throw new AppError(
           `Not enough seats available. Requested ${tickets}, available ${event.seatsAvailable}`,
@@ -68,20 +75,50 @@ export class BookingsService {
         );
       }
 
+      const unitPrice = Number(event.ticketPrice);
+      const subtotal = Number((unitPrice * tickets).toFixed(2));
+      let discountAmount = 0;
+      let appliedCode: string | null = null;
+
+      if (couponCode) {
+        const coupon = await tx.coupon.findUnique({ where: { code: couponCode } });
+        if (!coupon || !coupon.isActive) {
+          throw new AppError('Invalid or inactive promo code', 400);
+        }
+        if (coupon.expiresAt && new Date(coupon.expiresAt) <= new Date()) {
+          throw new AppError('This promo code has expired', 400);
+        }
+        if (coupon.usedCount >= coupon.maxUses) {
+          throw new AppError('This promo code has reached its redemption limit', 400);
+        }
+
+        const val = Number(coupon.discountValue);
+        const rawDiscount =
+          coupon.discountType === DiscountType.PERCENTAGE ? (subtotal * val) / 100 : val;
+        discountAmount = Math.min(subtotal, Number(rawDiscount.toFixed(2)));
+        appliedCode = coupon.code;
+
+        await tx.coupon.update({
+          where: { id: coupon.id },
+          data: { usedCount: { increment: 1 } }
+        });
+      }
+
+      const finalTotal = Number((subtotal - discountAmount).toFixed(2));
+
       await tx.event.update({
         where: { id: eventId },
         data: { seatsAvailable: { decrement: tickets } }
       });
-
-      const unitPrice = Number(event.ticketPrice);
-      const totalPrice = new Prisma.Decimal((unitPrice * tickets).toFixed(2));
 
       return tx.booking.create({
         data: {
           userId,
           eventId,
           tickets,
-          totalPrice,
+          totalPrice: new Prisma.Decimal(finalTotal.toFixed(2)),
+          couponCode: appliedCode,
+          discountAmount: new Prisma.Decimal(discountAmount.toFixed(2)),
           status: BookingStatus.CONFIRMED
         },
         include: {

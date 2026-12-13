@@ -12,7 +12,14 @@ class MailerService {
   private transporter: nodemailer.Transporter | null = null;
 
   constructor() {
-    if (env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && env.NODE_ENV !== 'test') {
+    const hasRealCredentials =
+      env.SMTP_HOST &&
+      env.SMTP_USER &&
+      env.SMTP_PASS &&
+      !env.SMTP_USER.includes('your-email') &&
+      !env.SMTP_PASS.includes('your-16-char');
+
+    if (hasRealCredentials && env.NODE_ENV !== 'test') {
       this.transporter = nodemailer.createTransport({
         host: env.SMTP_HOST,
         port: env.SMTP_PORT,
@@ -25,21 +32,30 @@ class MailerService {
     }
   }
 
-  async sendMail(payload: EmailPayload): Promise<void> {
+  async sendMail(payload: EmailPayload): Promise<{ delivered: boolean }> {
     if (!this.transporter) {
       if (env.NODE_ENV !== 'test') {
-        console.log(`[MAILER FALLBACK] To: ${payload.to} | Subject: ${payload.subject} | Body: ${payload.text}`);
+        console.log(`\n[DEV MAIL] To: ${payload.to} | ${payload.subject}\n${payload.text}\n`);
       }
-      return;
+      return { delivered: false };
     }
 
-    await this.transporter.sendMail({
-      from: env.SMTP_FROM,
-      to: payload.to,
-      subject: payload.subject,
-      text: payload.text,
-      html: payload.html
-    });
+    try {
+      await this.transporter.sendMail({
+        from: env.SMTP_FROM,
+        to: payload.to,
+        subject: payload.subject,
+        text: payload.text,
+        html: payload.html
+      });
+      return { delivered: true };
+    } catch (err) {
+      if (env.NODE_ENV !== 'test') {
+        console.warn('[SMTP WARNING] Failed to send via SMTP, falling back to console log:', (err as Error).message);
+        console.log(`\n[DEV MAIL FALLBACK] To: ${payload.to} | ${payload.subject}\n${payload.text}\n`);
+      }
+      return { delivered: false };
+    }
   }
 }
 

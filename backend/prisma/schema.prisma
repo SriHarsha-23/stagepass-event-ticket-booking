@@ -27,6 +27,11 @@ enum BookingStatus {
   CANCELLED
 }
 
+enum DiscountType {
+  PERCENTAGE
+  FLAT
+}
+
 model User {
   id           String       @id @default(uuid())
   email        String       @unique
@@ -41,6 +46,7 @@ model User {
 
   bookings  Booking[]
   otpTokens OtpToken[]
+  reminders EventReminder[]
 
   @@index([email])
 }
@@ -60,35 +66,64 @@ model OtpToken {
 }
 
 model Event {
-  id             String    @id @default(uuid())
-  eventCode      String    @unique
-  name           String
-  venue          String
-  category       String
-  eventDate      DateTime
-  ticketPrice    Decimal   @db.Decimal(10, 2)
-  seatsAvailable Int
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id              String    @id @default(uuid())
+  eventCode       String    @unique
+  name            String
+  venue           String
+  category        String
+  eventDate       DateTime
+  bookingOpensAt  DateTime?
+  ticketPrice     Decimal   @db.Decimal(10, 2)
+  seatsAvailable  Int
+  breakevenTarget Decimal   @default(0) @db.Decimal(10, 2)
+  imageUrl        String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  bookings Booking[]
+  bookings  Booking[]
+  reminders EventReminder[]
 
   @@index([eventDate])
   @@index([category])
 }
 
 model Booking {
-  id         String        @id @default(uuid())
-  userId     String
-  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  eventId    String
-  event      Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
-  tickets    Int
-  totalPrice Decimal       @db.Decimal(10, 2)
-  bookedAt   DateTime      @default(now())
-  status     BookingStatus @default(CONFIRMED)
-  updatedAt  DateTime      @updatedAt
+  id             String        @id @default(uuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  eventId        String
+  event          Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  tickets        Int
+  totalPrice     Decimal       @db.Decimal(10, 2)
+  couponCode     String?
+  discountAmount Decimal       @default(0) @db.Decimal(10, 2)
+  bookedAt       DateTime      @default(now())
+  status         BookingStatus @default(CONFIRMED)
+  updatedAt      DateTime      @updatedAt
 
   @@index([userId])
   @@index([eventId])
+}
+
+model Coupon {
+  id            String       @id @default(uuid())
+  code          String       @unique
+  discountType  DiscountType @default(PERCENTAGE)
+  discountValue Decimal      @db.Decimal(10, 2)
+  maxUses       Int          @default(100)
+  usedCount     Int          @default(0)
+  isActive      Boolean      @default(true)
+  expiresAt     DateTime?
+  createdAt     DateTime     @default(now())
+}
+
+model EventReminder {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, eventId])
 }

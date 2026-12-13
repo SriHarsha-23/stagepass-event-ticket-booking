@@ -6,11 +6,12 @@ export class BookingsController {
   constructor(private readonly service = new BookingsService()) {}
 
   book = async (req: Request, res: Response): Promise<void> => {
-    const { tickets } = createBookingSchema.parse(req.body);
+    const { tickets, couponCode } = createBookingSchema.parse(req.body);
     const result = await this.service.bookTickets(
       req.user!.userId,
       String(req.params.id),
-      tickets
+      tickets,
+      couponCode
     );
     res.status(201).json(result);
   };

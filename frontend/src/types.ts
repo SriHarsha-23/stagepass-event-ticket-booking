@@ -16,8 +16,11 @@ export interface EventItem {
   venue: string;
   category: string;
   eventDate: string;
+  bookingOpensAt?: string | null;
   ticketPrice: number;
   seatsAvailable: number;
+  breakevenTarget?: number;
+  imageUrl?: string | null;
 }
 
 export interface BookingItem {
@@ -26,6 +29,8 @@ export interface BookingItem {
   eventId: string;
   tickets: number;
   totalPrice: number;
+  couponCode?: string | null;
+  discountAmount?: number;
   bookedAt: string;
   status: 'CONFIRMED' | 'CANCELLED';
   event: {
@@ -37,4 +42,15 @@ export interface BookingItem {
     eventDate: string;
     ticketPrice: number;
   };
+}
+
+export interface CouponItem {
+  id: string;
+  code: string;
+  discountType: 'PERCENTAGE' | 'FLAT';
+  discountValue: number;
+  maxUses: number;
+  usedCount: number;
+  isActive: boolean;
+  expiresAt?: string | null;
 }
